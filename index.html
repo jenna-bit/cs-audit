@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Client Success Team Audit</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet"/>
+</head>
+<body class="bg-gray-50">
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbx9DlTvvD1gJryruG1uTJHL0d5N5c0A5zEOU6bUBOJd58dO45eBubeZ-YWTGeFyAVnQiA/exec";
+
+const categories = ["Client Communication","Reporting & Analytics","Onboarding","Renewals & Expansions","Internal Coordination","Admin & Ops","Escalation Handling","Other"];
+
+const sections = [
+  {
+    id:"time_motion", title:"📊 Part 1: Time in Motion Study", subtitle:"Track how you actually spend your week",
+    description:"For one full week, log every activity you do — including interruptions. Be as honest and granular as possible. This is not a performance review; it's a resource tool.",
+    fields:[{ type:"table", id:"time_log", label:"Weekly Time Log", hint:"Log each activity block. Aim to capture at least 80% of your working hours.",
+      columns:["Activity / Task","Category","Avg. Time Per Week (hrs)","Frequency","Triggered By"],
+      columnHints:["e.g. 'Send weekly status update email'","e.g. Client Communication, Reporting","e.g. 2.5","e.g. Weekly, Daily, Ad-hoc","e.g. Client request, manager, recurring"],
+      rows:8 }]
+  },
+  {
+    id:"low_hanging", title:"🍎 Part 2: Quick Win Manual Tasks", subtitle:"Small things that eat up big time",
+    description:"List tasks that feel repetitive, templated, or 'copy-paste' in nature — things you could imagine a bot or tool doing.",
+    fields:[{ type:"repeat_block", id:"quick_wins", count:5, subfields:[
+      { id:"task_name", label:"Task name", placeholder:"e.g. Copy data from CRM into weekly report" },
+      { id:"time_spent", label:"Approx. time per week", placeholder:"e.g. 3 hours" },
+      { id:"how_done", label:"How is it done today?", placeholder:"e.g. Manually pull from Salesforce, paste into Google Sheet" },
+      { id:"pain_level", label:"Pain level (1–5)", type:"select", options:["1 – Minor annoyance","2 – Noticeable friction","3 – Regular frustration","4 – Significant time sink","5 – Major blocker"] },
+      { id:"automation_idea", label:"Any automation idea in mind?", placeholder:"e.g. Could this be a scheduled report?" }
+    ]}]
+  },
+  {
+    id:"big_rocks", title:"🪨 Part 3: High-Effort Manual Processes", subtitle:"The big, complex things that drain strategic capacity",
+    description:"These are heavier lifts — multi-step processes that require coordination, judgment, or significant time investment.",
+    fields:[{ type:"repeat_block", id:"big_tasks", count:4, subfields:[
+      { id:"process_name", label:"Process name", placeholder:"e.g. Quarterly Business Review prep" },
+      { id:"steps", label:"Steps involved", placeholder:"e.g. Pull usage data → format into slides → write narrative → schedule call" },
+      { id:"time_spent", label:"Total time per occurrence", placeholder:"e.g. 6 hours per QBR" },
+      { id:"frequency", label:"How often?", placeholder:"e.g. Quarterly, monthly" },
+      { id:"dependencies", label:"Who / what else is involved?", placeholder:"e.g. Sales, data team, client stakeholders" },
+      { id:"biggest_pain", label:"What's the hardest part?", placeholder:"e.g. Gathering data from 4 different tools manually" }
+    ]}]
+  },
+  {
+    id:"time_thieves", title:"⏱️ Part 4: Unplanned Time Thieves", subtitle:"Things that weren't on your plate but ended up there",
+    description:"Think about tasks that routinely appear but weren't planned — reactive work that crowds out proactive work.",
+    fields:[
+      { type:"textarea_list", id:"reactive_tasks", label:"Common reactive / unplanned tasks", placeholder:"e.g.\n• Answering the same client questions repeatedly\n• Chasing internal teams for updates\n• Re-doing work due to unclear handoffs", rows:6 },
+      { type:"select_single", id:"reactive_pct", label:"Roughly what % of your week is unplanned/reactive?", options:["< 10%","10–25%","25–40%","40–60%","> 60%"] }
+    ]
+  },
+  {
+    id:"strategic_gap", title:"💡 Part 5: Strategic Work You Want More Time For", subtitle:"Where would you invest time if you had more of it?",
+    description:"This helps us understand what to protect and prioritize.",
+    fields:[
+      { type:"textarea_list", id:"strategic_wishes", label:"What higher-value work do you rarely get to?", placeholder:"e.g.\n• Proactive check-ins with at-risk clients\n• Documenting playbooks\n• Analyzing churn signals", rows:5 },
+      { type:"textarea_list", id:"blockers", label:"What's your #1 bottleneck right now?", placeholder:"e.g. I spend so much time pulling reports that I never have time to act on them.", rows:3 }
+    ]
+  }
+];
+
+function App() {
+  const [activeSection, setActiveSection] = useState(0);
+  const [formData, setFormData] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [respondentName, setRespondentName] = useState("");
+
+  const updateField = (sId, fId, val) => setFormData(p => ({ ...p, [sId]: { ...(p[sId]||{}), [fId]: val } }));
+  const updateSubfield = (sId, fId, idx, subId, val) => {
+    const prev = formData[sId]?.[fId] || [];
+    const updated = [...prev];
+    if (!updated[idx]) updated[idx] = {};
+    updated[idx][subId] = val;
+    updateField(sId, fId, updated);
+  };
+  const updateCell = (sId, fId, row, col, val) => {
+    const prev = formData[sId]?.[fId] || [];
+    const updated = [...prev];
+    if (!updated[row]) updated[row] = {};
+    updated[row][col] = val;
+    updateField(sId, fId, updated);
+  };
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      await fetch(SHEET_URL, {
+        method:"POST", mode:"no-cors",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ name: respondentName, ...formData })
+      });
+      setSubmitted(true);
+    } catch(err) {
+      alert("Submission failed. Please check your internet connection and try again.");
+    }
+    setSubmitting(false);
+  };
+
+  const renderField = (field, sId) => {
+    const val = formData[sId]?.[field.id];
+    if (field.type === "table") return (
+      <div key={field.id} className="mb-6">
+        <label className="block text-sm font-semibold text-gray-700 mb-1">{field.label}</label>
+        <p className="text-xs text-gray-500 mb-3">{field.hint}</p>
+        <div className="overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full text-xs">
+            <thead><tr className="bg-gray-50">
+              {field.columns.map((col,ci) => (
+                <th key={ci} className="px-3 py-2 text-left font-semibold text-gray-600 border-b border-gray-200" style={{minWidth:"130px"}}>
+                  <div>{col}</div><div className="font-normal text-gray-400 mt-0.5">{field.columnHints[ci]}</div>
+                </th>
+              ))}
+            </tr></thead>
+            <tbody>{Array.from({length:field.rows}).map((_,ri) => (
+              <tr key={ri} className={ri%2===0?"bg-white":"bg-gray-50"}>
+                {field.columns.map((_,ci) => (
+                  <td key={ci} className="px-2 py-1 border-b border-gray-100">
+                    {ci===1 ? (
+                      <select className="w-full text-xs border-0 bg-transparent focus:outline-none p-1" value={val?.[ri]?.[ci]||""} onChange={e=>updateCell(sId,field.id,ri,ci,e.target.value)}>
+                        <option value="">Select…</option>
+                        {categories.map(c=><option key={c}>{c}</option>)}
+                      </select>
+                    ) : (
+                      <input className="w-full text-xs border-0 bg-transparent focus:outline-none p-1" placeholder="—" value={val?.[ri]?.[ci]||""} onChange={e=>updateCell(sId,field.id,ri,ci,e.target.value)}/>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+    );
+
+    if (field.type === "repeat_block") return (
+      <div key={field.id} className="space-y-4">
+        {Array.from({length:field.count}).map((_,idx) => (
+          <div key={idx} className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+            <p className="text-xs font-bold text-indigo-500 uppercase tracking-wide mb-3">#{idx+1}</p>
+            <div className="space-y-3">
+              {field.subfields.map(sf => (
+                <div key={sf.id}>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{sf.label}</label>
+                  {sf.type==="select" ? (
+                    <select className="w-full text-sm border border-gray-200 rounded-lg p-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300" value={val?.[idx]?.[sf.id]||""} onChange={e=>updateSubfield(sId,field.id,idx,sf.id,e.target.value)}>
+                      <option value="">Select…</option>
+                      {sf.options.map(o=><option key={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className="w-full text-sm border border-gray-200 rounded-lg p-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300" placeholder={sf.placeholder} value={val?.[idx]?.[sf.id]||""} onChange={e=>updateSubfield(sId,field.id,idx,sf.id,e.target.value)}/>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+
+    if (field.type === "textarea_list") return (
+      <div key={field.id} className="mb-4">
+        <label className="block text-sm font-semibold text-gray-700 mb-1">{field.label}</label>
+        <textarea className="w-full text-sm border border-gray-200 rounded-xl p-3 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none" rows={field.rows} placeholder={field.placeholder} value={val||""} onChange={e=>updateField(sId,field.id,e.target.value)}/>
+      </div>
+    );
+
+    if (field.type === "select_single") return (
+      <div key={field.id} className="mb-4">
+        <label className="block text-sm font-semibold text-gray-700 mb-1">{field.label}</label>
+        <div className="flex flex-wrap gap-2">
+          {field.options.map(o => (
+            <button key={o} onClick={()=>updateField(sId,field.id,o)} className={`text-xs px-3 py-1.5 rounded-full border transition-all ${val===o?"bg-indigo-600 text-white border-indigo-600":"bg-white text-gray-600 border-gray-200 hover:border-indigo-300"}`}>{o}</button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const sec = sections[activeSection];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-indigo-50 flex">
+      {/* Sidebar */}
+      <div className="w-56 bg-white border-r border-gray-100 p-4 flex flex-col gap-1" style={{minHeight:"100vh"}}>
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Sections</p>
+        {sections.map((s,i) => (
+          <button key={s.id} onClick={()=>setActiveSection(i)} className={`text-left text-xs px-3 py-2 rounded-lg transition-all font-medium ${activeSection===i?"bg-indigo-600 text-white":"text-gray-600 hover:bg-indigo-50"}`}>
+            {s.title}
+            <div className={`text-xs font-normal mt-0.5 ${activeSection===i?"text-indigo-200":"text-gray-400"}`}>{s.subtitle}</div>
+          </button>
+        ))}
+        <div className="mt-auto pt-4 border-t border-gray-100">
+          <div className="text-xs text-gray-400 mb-2">Progress</div>
+          <div className="flex gap-1">{sections.map((_,i)=><div key={i} className={`h-1.5 flex-1 rounded-full ${i<=activeSection?"bg-indigo-500":"bg-gray-200"}`}/>)}</div>
+        </div>
+      </div>
+
+      {/* Main */}
+      <div className="flex-1 p-8 overflow-y-auto">
+        <div className="max-w-3xl mx-auto">
+          {submitted ? (
+            <div className="flex flex-col items-center justify-center text-center" style={{height:"60vh"}}>
+              <div style={{fontSize:"4rem"}} className="mb-4">✅</div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Thanks, {respondentName||"team"}!</h2>
+              <p className="text-gray-500 text-sm">Your responses have been recorded. Your manager will follow up soon.</p>
+            </div>
+          ) : (
+            <>
+              {activeSection===0 && (
+                <div className="mb-5">
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Your Name</label>
+                  <input className="w-full text-sm border border-gray-200 rounded-xl p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300" placeholder="e.g. Jamie Smith" value={respondentName} onChange={e=>setRespondentName(e.target.value)}/>
+                </div>
+              )}
+              <div className="mb-6">
+                <h1 className="text-xl font-bold text-gray-900">{sec.title}</h1>
+                <p className="text-sm text-indigo-600 font-medium">{sec.subtitle}</p>
+                <p className="text-sm text-gray-500 mt-2 bg-yellow-50 border border-yellow-100 rounded-lg px-4 py-2">{sec.description}</p>
+              </div>
+              <div>{sec.fields.map(f=>renderField(f,sec.id))}</div>
+              <div className="flex justify-between mt-8">
+                <button onClick={()=>setActiveSection(Math.max(0,activeSection-1))} disabled={activeSection===0} className="px-4 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30">← Back</button>
+                {activeSection < sections.length-1 ? (
+                  <button onClick={()=>setActiveSection(activeSection+1)} className="px-5 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium">Next →</button>
+                ) : (
+                  <button onClick={handleSubmit} disabled={submitting} className="px-5 py-2 text-sm rounded-lg bg-green-600 text-white hover:bg-green-700 font-medium disabled:opacity-50">{submitting?"Submitting…":"Submit Audit ✓"}</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App/>, document.getElementById("root"));
+</script>
+</body>
+</html>
