@@ -94,11 +94,9 @@ function App() {
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      await fetch(SHEET_URL, {
-        method:"POST", mode:"no-cors",
-        headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({ name: respondentName, ...formData })
-      });
+      const payload = { name: respondentName, ...formData };
+      const params = new URLSearchParams({ data: JSON.stringify(payload) });
+      await fetch(`${SHEET_URL}?${params.toString()}`, { method: "GET", mode: "no-cors" });
       setSubmitted(true);
     } catch(err) {
       alert("Submission failed. Please check your internet connection and try again.");
@@ -190,7 +188,6 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-indigo-50 flex">
-      {/* Sidebar */}
       <div className="w-56 bg-white border-r border-gray-100 p-4 flex flex-col gap-1" style={{minHeight:"100vh"}}>
         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Sections</p>
         {sections.map((s,i) => (
@@ -205,7 +202,6 @@ function App() {
         </div>
       </div>
 
-      {/* Main */}
       <div className="flex-1 p-8 overflow-y-auto">
         <div className="max-w-3xl mx-auto">
           {submitted ? (
